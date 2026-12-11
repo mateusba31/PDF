@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#2563EB" />
+  <title>PDFAid Pessoal — PDF & Imagem para Word</title>
+
+  <!-- Bibliotecas via CDN (PDF.js para visualizar, pdf-lib para editar/juntar, Tesseract para OCR offline opcional) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <style>
+    :root {
+      --primary: #2563EB;
+      --primary-dark: #1D4ED8;
+      --primary-light: #EFF6FF;
+      --accent: #EF4444;
+      --accent-light: #FEF2F2;
+      --bg: #F8FAFC;
+      --card: #FFFFFF;
+      --text: #0F172A;
+      --text-sec: #64748B;
+      --border: #E2E8F0;
+      --success: #10B981;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #E2E8F0;
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    /* Shell estilo App Mobile */
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      background: var(--bg);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 0 30px rgba(15, 23, 42, 0.12);
+    }
+
+    .screen { display: none; flex: 1; flex-direction: column; padding-bottom: 82px; overflow-y: auto; }
+    .screen.active { display: flex; }
+
+    /* Header */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 18px 10px;
+    }
+    .logo-row { display: flex; align-items: center; gap: 10px; }
+    .logo-badge {
+      width: 34px; height: 34px; border-radius: 10px; background: var(--accent);
+      color: #FFF; display: grid; place-items: center; font-weight: 800; font-size: 13px;
+    }
+    .logo-text { font-size: 19px; font-weight: 800; }
+    .logo-text span { color: var(--primary); }
+    .secure-pill {
+      background: #ECFDF5; color: #065F46; font-size: 12px; font-weight: 600;
+      padding: 5px 10px; border-radius: 20px;
+    }
+
+    .content { padding: 8px 18px 20px; }
+
+    /* Hero Card */
+    .hero-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+      padding: 18px; margin-bottom: 20px;
+    }
+    .hero-title { font-size: 20px; font-weight: 800; line-height: 1.25; }
+    .hero-sub { font-size: 13.5px; color: var(--text-sec); margin: 6px 0 14px; line-height: 1.4; }
+
+    .upload-box {
+      border: 2px dashed #93C5FD; background: var(--primary-light); border-radius: 16px;
+      padding: 20px 14px; text-align: center; cursor: pointer;
+    }
+    .upload-icon {
+      width: 50px; height: 50px; border-radius: 25px; background: #FFF;
+      margin: 0 auto 10px; display: grid; place-items: center; font-size: 24px;
+    }
+    .upload-title { font-size: 15.5px; font-weight: 700; }
+    .upload-hint { font-size: 12px; color: var(--text-sec); margin-top: 4px; }
+    .btn-primary {
+      display: inline-block; margin-top: 12px; background: var(--primary); color: #FFF;
+      border: none; border-radius: 10px; padding: 11px 20px; font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+
+    .word-shortcut {
+      margin-top: 12px; width: 100%; border: none; background: #DBEAFE; color: #1E3A8A;
+      border-radius: 12px; padding: 12px 14px; font-weight: 700; font-size: 13px;
+      display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left;
+    }
+
+    .section-title { font-size: 16.5px; font-weight: 700; margin-bottom: 12px; }
+
+    /* Grid de Ferramentas */
+    .tools-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 22px;
+    }
+    .tool-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px 6px; text-align: center; cursor: pointer;
+    }
+    .tool-icon {
+      width: 42px; height: 42px; border-radius: 12px; margin: 0 auto 8px;
+      display: grid; place-items: center; font-size: 20px;
+    }
+    .tool-name { font-size: 12px; font-weight: 600; }
+
+    /* Lista Recentes / Ferramentas */
+    .list-card {
+      display: flex; align-items: center; gap: 12px; background: var(--card);
+      border: 1px solid var(--border); border-radius: 14px; padding: 13px;
+      margin-bottom: 10px; cursor: pointer;
+    }
+    .badge-pdf {
+      width: 40px; height: 40px; border-radius: 10px; background: var(--accent-light);
+      color: var(--accent); font-weight: 800; font-size: 12px; display: grid; place-items: center; flex-shrink: 0;
+    }
+    .empty-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 22px; text-align: center; color: var(--text-sec); font-size: 13px;
+    }
+
+    /* Tab Bar Inferior */
+    .tab-bar {
+      position: fixed; bottom: 0; width: 100%; max-width: 480px;
+      background: #FFF; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-around; align-items: center;
+      padding: 8px 0 12px; z-index: 20;
+    }
+    .tab-btn {
+      background: none; border: none; color: var(--text-sec); font-size: 11px;
+      font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 3px;
+      cursor: pointer; width: 90px;
+    }
+    .tab-btn.active { color: var(--primary); }
+    .tab-btn span.ico { font-size: 20px; }
+    .fab-btn {
+      width: 52px; height: 52px; border-radius: 26px; border: none;
+      background: var(--primary); color: #FFF; font-size: 22px;
+      margin-top: -26px; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
+      cursor: pointer; display: grid; place-items: center;
+    }
+
+    /* Top Bar interna (Editor e Word) */
+    .top-bar {
+      display: flex; align-items: center; gap: 8px; background: #FFF;
+      padding: 10px 12px; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 15;
+    }
+    .icon-btn {
+      background: none; border: none; font-size: 20px; padding: 6px 8px; cursor: pointer; color: var(--text);
+    }
+    .save-btn {
+      background: var(--primary); color: #FFF; border: none; border-radius: 10px;
+      padding: 8px 13px; font-weight: 700; font-size: 13px; cursor: pointer;
+    }
+    .hint-bar {
+      background: var(--primary-light); color: var(--primary-dark);
+      font-size: 12px; font-weight: 600; padding: 6px 14px;
+    }
+
+    /* Editor de PDF */
+    #screen-editor { padding-bottom: 0; height: 100vh; }
+    .pdf-stage {
+      flex: 1; background: #CBD5E1; overflow: auto; padding: 12px;
+      display: flex; flex-direction: column; align-items: center; position: relative;
+    }
+    .page-wrapper {
+      position: relative; background: #FFF; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+      border-radius: 4px; overflow: hidden; max-width: 100%;
+    }
+    #pdf-canvas { display: block; width: 100%; height: auto; }
+    #pdf-overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #draw-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+    .ann-text { position: absolute; white-space: pre-wrap; line-height: 1.15; pointer-events: none; }
+    .ann-highlight { position: absolute; background: rgba(255, 235, 59, 0.45); pointer-events: none; }
+    .ann-redact { position: absolute; background: #000; pointer-events: none; }
+    .ann-sig { position: absolute; pointer-events: none; }
+
+    .pager {
+      display: flex; align-items: center; gap: 14px; background: rgba(255,255,255,0.95);
+      padding: 6px 14px; border-radius: 20px; margin-top: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.12); font-size: 13px; font-weight: 700;
+    }
+    .pager button { border: none; background: none; font-size: 16px; cursor: pointer; padding: 2px 6px; }
+
+    .editor-toolbar {
+      background: #FFF; border-top: 1px solid var(--border);
+      display: flex; overflow-x: auto; padding: 8px 8px; gap: 6px;
+    }
+    .ed-tool {
+      border: none; background: none; border-radius: 12px; padding: 8px 12px;
+      min-width: 68px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+      color: var(--text-sec); font-size: 11px; cursor: pointer; flex-shrink: 0;
+    }
+    .ed-tool.active { background: var(--primary-light); color: var(--primary); font-weight: 700; }
+    .ed-tool span.ico { font-size: 18px; }
+
+    /* Tela Imagem para Word */
+    #screen-img2word { padding-bottom: 0; height: 100vh; }
+    .pick-row { display: flex; gap: 10px; margin-bottom: 14px; }
+    .pick-btn {
+      flex: 1; background: #FFF; border: 1.5px solid #93C5FD; color: var(--primary);
+      border-radius: 14px; padding: 13px 10px; font-weight: 700; font-size: 13.5px;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .preview-card {
+      background: #FFF; border: 1px solid var(--border); border-radius: 16px;
+      padding: 12px; margin-bottom: 14px;
+    }
+    .preview-img { width: 100%; max-height: 200px; object-fit: contain; border-radius: 10px; background: #F1F5F9; }
+    .full-btn {
+      width: 100%; border: none; border-radius: 12px; padding: 13px; font-weight: 700;
+      font-size: 14px; color: #FFF; background: var(--primary); cursor: pointer; margin-top: 10px;
+    }
+    .full-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .word-card {
+      background: #FFF; border: 1px solid var(--border); border-radius: 16px; padding: 14px;
+    }
+    .field-label { display: block; font-size: 12px; font-weight: 700; color: var(--text-sec); margin-bottom: 6px; }
+    .input, .textarea {
+      width: 100%; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; font-size: 14px; font-family: inherit; color: var(--text);
+    }
+    .textarea { min-height: 210px; resize: vertical; line-height: 1.45; }
+    .footer-bar { background: #FFF; border-top: 1px solid var(--border); padding: 12px 16px; }
+
+    /* Modais */
+    .modal-bg {
+      display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      z-index: 50; align-items: center; justify-content: center; padding: 18px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 420px; background: #FFF; border-radius: 20px; padding: 18px;
+    }
+    .modal-title { font-size: 17px; font-weight: 800; margin-bottom: 10px; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .chip {
+      border: 1px solid var(--border); background: #FFF; padding: 6px 12px;
+      border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .chip.active { background: var(--primary); color: #FFF; border-color: var(--primary); }
+    .color-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+    .color-dot { width: 26px; height: 26px; border-radius: 13px; border: 2px solid transparent; cursor: pointer; }
+    .color-dot.active { border-color: #94A3B8; transform: scale(1.1); }
+    .modal-actions { display: flex; gap: 10px; margin-top: 14px; }
+    .btn-sec {
+      flex: 1; padding: 11px; border-radius: 10px; border: 1px solid var(--border);
+      background: #FFF; font-weight: 600; color: var(--text-sec); cursor: pointer;
+    }
+    .btn-ok {
+      flex: 1; padding: 11px; border-radius: 10px; border: none;
+      background: var(--primary); font-weight: 700; color: #FFF; cursor: pointer;
+    }
+    #sig-pad {
+      width: 100%; height: 190px; border: 2px dashed #CBD5E1; border-radius: 12px;
+      background: #FFF; touch-action: none; display: block;
+    }
+    .cat-title {
+      font-size: 12px; font-weight: 700; color: var(--text-sec); text-transform: uppercase;
+      margin: 14px 0 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== TELA 1: INÍCIO ==================== -->
+    <div id="screen-home" class="screen active">
+      <div class="header">
+        <div class="logo-row">
+          <div class="logo-badge">PDF</div>
+          <div class="logo-text">PDF<span>Aid</span> Pessoal</div>
+        </div>
+        <div class="secure-pill">✓ Só para você</div>
+      </div>
+
+      <div class="content">
+        <div class="hero-card">
+          <div class="hero-title">Edite PDFs e transcreva fotos para Word</div>
+          <div class="hero-sub">
+            Adicione textos, assine, junte arquivos ou transforme imagens com texto em documento Word (.docx) direto no navegador.
+          </div>
+
+          <div class="upload-box" onclick="triggerInput('input-pdf-edit')">
+            <div class="upload-icon">📄</div>
+            <div class="upload-title">Selecionar arquivo PDF</div>
+            <div class="upload-hint">Toque para editar, assinar ou destacar</div>
+            <button class="btn-primary" type="button">Enviar PDF para Editar</button>
+          </div>
+
+          <button class="word-shortcut" onclick="openImg2Word()">
+            <span>📷 Transcrever Foto de Texto para Word (.docx)</span>
+            <span>➔</span>
+          </button>
+        </div>
+
+        <div class="section-title">Ferramentas Rápidas</div>
+        <div class="tools-grid">
+          <div class="tool-card" onclick="triggerInput('input-pdf-edit', 'text')">
+            <div class="tool-icon" style="background:#EFF6FF">✏️</div>
+            <div class="tool-name">Editar PDF</div>
+          </div>
+          <div class="tool-card" onclick="openImg2Word()">
+            <div class="tool-icon" style="background:#DBEAFE">📝</div>
+            <div class="tool-name">Imagem p/ Word</div>
+          </div>
+          <div class="tool-card" onclick="triggerInput('input-pdf-edit', 'signature')">
+            <div class="tool-icon" style="background:#F5F3FF">✍️</div>
+            <div class="tool-name">Assinar PDF</div>
+          </div>
+          <div class="tool-card" onclick="triggerInput('input-pdf-merge')">
+            <div class="tool-icon" style="background:#ECFDF5">📑</div>
+            <div class="tool-name">Juntar PDFs</div>
+          </div>
+          <div class="tool-card" onclick="triggerInput('input-img2pdf')">
+            <div class="tool-icon" style="background:#FFF7ED">🖼️</div>
+            <div class="tool-name">Foto p/ PDF</div>
+          </div>
+          <div class="tool-card" onclick="triggerInput('input-pdf-edit', 'redact')">
+            <div class="tool-icon" style="background:#F1F5F9">⬛</div>
+            <div class="tool-name">Ocultar Dados</div>
+          </div>
+        </div>
+
+        <div class="section-title">Documentos Recentes (Sessão)</div>
+        <div id="recent-list">
+          <div class="empty-box">Nenhum PDF aberto ainda. Selecione um arquivo acima para começar!</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TELA 2: FERRAMENTAS ==================== -->
+    <div id="screen-tools" class="screen">
+      <div class="content" style="padding-top:18px;">
+        <h2 style="font-size:22px;font-weight:800;">Todas as Ferramentas</h2>
+        <p style="font-size:13.5px;color:var(--text-sec);margin:4px 0 16px;">
+          Tudo funcionando direto no seu navegador, sem instalar nada.
+        </p>
+
+        <div class="cat-title">Transcrição &amp; Word</div>
+        <div class="list-card" onclick="openImg2Word()">
+          <div class="badge-pdf" style="background:#DBEAFE;color:#1D4ED8;">DOCX</div>
+          <div style="flex:1">
+            <div style="font-weight:700;font-size:15px;">Imagem para Word (.docx)</div>
+            <div style="font-size:12px;color:var(--text-sec);">Tire foto ou envie imagem e baixe em Word editável</div>
+          </div>
+          <span>›</span>
+        </div>
+
+        <div class="cat-title">Edição &amp; Assinatura de PDF</div>
+        <div class="list-card" onclick="triggerInput('input-pdf-edit', 'text')">
+          <div class="badge-pdf" style="background:#EFF6FF;color:#2563EB;">TXT</div>
+          <div style="flex:1">
+            <div style="font-weight:700;font-size:15px;">Editar Texto no PDF</div>
+            <div style="font-size:12px;color:var(--text-sec);">Adicione textos, destaque e desenhe</div>
+          </div>
+          <span>›</span>
+        </div>
+
+        <div class="list-card" onclick="triggerInput('input-pdf-edit', 'signature')">
+          <div class="badge-pdf" style="background:#F5F3FF;color:#7C3AED;">ASS</div>
+          <div style="flex:1">
+            <div style="font-weight:700;font-size:15px;">Assinar PDF</div>
+            <div style="font-size:12px;color:var(--text-sec);">Desenhe sua assinatura e carimbe no documento</div>
+          </div>
+          <span>›</span>
+        </div>
+
+        <div class="list-card" onclick="triggerInput('input-pdf-edit', 'redact')">
+          <div class="badge-pdf" style="background:#F1F5F9;color:#0F172A;">TAR</div>
+          <div style="flex:1">
+            <div style="font-weight:700;font-size:15px;">Ocultar Dados (Redact)</div>
+            <div style="font-size:12px;color:var(--text-sec);">Aplique tarja preta em informações sensíveis</div>
+          </div>
+          <span>›</span>
+        </div>
+
+        <div class="cat-title">Organização &amp; Conversão</div>
+        <div class="list-card" onclick="triggerInput('input-pdf-merge')">
+          <div class="badge-pdf" style="background:#ECFDF5;color:#059669;">UNI</div>
+          <div style="flex:1">
+            <div style="font-weight:700;font-size:15px;">Juntar PDFs</div>
+            <div style="font-size:12px;color:var(--text-sec);">Selecione 2 ou mais PDFs para combinar</div>
+          </div>
+          <span>›</span>
+        </div>
+
+        <div class="list-card" onclick="triggerInput('input-img2pdf')">
+          <div class="badge-pdf" style="background:#FFF7ED;color:#EA580C;">IMG</div>
+          <div style="flex:1">
+            <div style="font-weight:700;font-size:15px;">Foto para PDF</div>
+            <div style="font-size:12px;color:var(--text-sec);">Converta JPG ou PNG em documento PDF</div>
+          </div>
+          <span>›</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TELA 3: EDITOR DE PDF ==================== -->
+    <div id="screen-editor" class="screen">
+      <div class="top-bar">
+        <button class="icon-btn" onclick="goTab('home')">←</button>
+        <div style="flex:1;min-width:0;">
+          <div id="ed-doc-name" style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Documento.pdf</div>
+          <div id="ed-page-label" style="font-size:11px;color:var(--text-sec);">Página 1 de 1</div>
+        </div>
+        <button class="icon-btn" title="Desfazer" onclick="undoAnnotation()">↩️</button>
+        <button class="icon-btn" title="Marca d'água" onclick="openModal('modal-watermark')">💧</button>
+        <button class="save-btn" onclick="exportEditedPdf()">Salvar PDF</button>
+      </div>
+
+      <div id="ed-hint" class="hint-bar">Toque em qualquer ponto do PDF para adicionar texto</div>
+
+      <div class="pdf-stage">
+        <div class="page-wrapper" id="page-wrapper">
+          <canvas id="pdf-canvas"></canvas>
+          <svg id="draw-svg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+          <div id="pdf-overlay"></div>
+        </div>
+
+        <div class="pager" id="pdf-pager" style="display:none;">
+          <button onclick="changePage(-1)">◀</button>
+          <span id="pager-text">1 / 1</span>
+          <button onclick="changePage(1)">▶</button>
+        </div>
+      </div>
+
+      <div class="editor-toolbar">
+        <button class="ed-tool" data-mode="view" onclick="setEditorMode('view')"><span class="ico">✋</span>Navegar</button>
+        <button class="ed-tool active" data-mode="text" onclick="setEditorMode('text')"><span class="ico">𝐓</span>Texto</button>
+        <button class="ed-tool" data-mode="highlight" onclick="setEditorMode('highlight')"><span class="ico">🖍️</span>Destacar</button>
+        <button class="ed-tool" data-mode="redact" onclick="setEditorMode('redact')"><span class="ico">⬛</span>Ocultar</button>
+        <button class="ed-tool" data-mode="draw" onclick="setEditorMode('draw')"><span class="ico">🖌️</span>Desenhar</button>
+        <button class="ed-tool" data-mode="signature" onclick="setEditorMode('signature')"><span class="ico">✍️</span>Assinar</button>
+      </div>
+    </div>
+
+    <!-- ==================== TELA 4: IMAGEM PARA WORD (.DOCX) ==================== -->
+    <div id="screen-img2word" class="screen">
+      <div class="top-bar">
+        <button class="icon-btn" onclick="goTab('home')">←</button>
+        <div style="flex:1;">
+          <div style="font-size:15.5px;font-weight:800;">Imagem para Word (.docx)</div>
+          <div style="font-size:11.5px;color:var(--text-sec);">Transcreva fotos de texto e baixe editável</div>
+        </div>
+        <button class="icon-btn" onclick="openModal('modal-ocr-settings')" title="Configurar OCR">⚙️</button>
+      </div>
+
+      <div style="flex:1;overflow-y:auto;padding:14px 16px;">
+        <div class="pick-row">
+          <button class="pick-btn" onclick="document.getElementById('input-ocr-camera').click()">📷 Tirar Foto</button>
+          <button class="pick-btn" onclick="document.getElementById('input-ocr-gallery').click()">🖼️ Da Galeria</button>
+        </div>
+
+        <div id="ocr-preview-card" class="preview-card" style="display:none;">
+          <img id="ocr-preview-img" class="preview-img" alt="Prévia da imagem" />
+          <button id="btn-transcribe" class="full-btn" onclick="runOcr()">🔍 Transcrever Texto da Imagem</button>
+          <div id="ocr-status" style="font-size:12px;color:var(--primary-dark);margin-top:8px;text-align:center;font-weight:600;"></div>
+        </div>
+
+        <div class="word-card">
+          <label class="field-label">Título do Documento Word</label>
+          <input id="word-title" class="input" type="text" value="Texto Transcrito" style="margin-bottom:12px;" />
+
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <label class="field-label">Texto Transcrito (você pode editar)</label>
+            <button type="button" onclick="document.getElementById('word-text').value='';updateCounter();"
+              style="border:none;background:none;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;margin-bottom:6px;">
+              Limpar
+            </button>
+          </div>
+          <textarea id="word-text" class="textarea" oninput="updateCounter()"
+            placeholder="O texto extraído da imagem aparecerá aqui. Você pode enviar várias fotos seguidas para ir juntando tudo no mesmo Word!"></textarea>
+          <div id="word-counter" style="font-size:11px;color:var(--text-sec);text-align:right;margin-top:6px;">0 caracteres</div>
+        </div>
+      </div>
+
+      <div class="footer-bar">
+        <button class="full-btn" style="margin-top:0;background:var(--primary-dark);" onclick="downloadWordDocx()">
+          📄 Baixar Arquivo Word (.docx)
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== TAB BAR INFERIOR ==================== -->
+    <div id="main-tabbar" class="tab-bar">
+      <button class="tab-btn active" id="tab-home" onclick="goTab('home')">
+        <span class="ico">🏠</span>Início
+      </button>
+      <button class="fab-btn" onclick="openImg2Word()" title="Imagem para Word">📷</button>
+      <button class="tab-btn" id="tab-tools" onclick="goTab('tools')">
+        <span class="ico">🧩</span>Ferramentas
+      </button>
+    </div>
+  </div>
+
+  <!-- Inputs ocultos para seleção de arquivos -->
+  <input id="input-pdf-edit" type="file" accept="application/pdf" hidden />
+  <input id="input-pdf-merge" type="file" accept="application/pdf" multiple hidden />
+  <input id="input-img2pdf" type="file" accept="image/*" multiple hidden />
+  <input id="input-ocr-camera" type="file" accept="image/*" capture="environment" hidden />
+  <input id="input-ocr-gallery" type="file" accept="image/*" hidden />
+
+  <!-- ==================== MODAL: ADICIONAR TEXTO NO PDF ==================== -->
+  <div id="modal-text" class="modal-bg">
+    <div class="modal-card">
+      <div class="modal-title">Adicionar Texto no PDF</div>
+      <textarea id="modal-text-input" class="input" rows="3" placeholder="Digite o texto aqui..." style="margin-bottom:12px;"></textarea>
+
+      <label class="field-label">Fonte</label>
+      <div class="chip-row" id="font-chips">
+        <button class="chip active" onclick="selectFont('Helvetica', this)">Helvetica</button>
+        <button class="chip" onclick="selectFont('Bold', this)">Negrito</button>
+        <button class="chip" onclick="selectFont('Times', this)">Times</button>
+        <button class="chip" onclick="selectFont('Courier', this)">Courier</button>
+      </div>
+
+      <label class="field-label">Cor &amp; Tamanho (<span id="size-label">18</span>pt)</label>
+      <div class="color-row">
+        <div class="color-dot active" style="background:#0F172A" onclick="selectColor('#0F172A', this)"></div>
+        <div class="color-dot" style="background:#2563EB" onclick="selectColor('#2563EB', this)"></div>
+        <div class="color-dot" style="background:#EF4444" onclick="selectColor('#EF4444', this)"></div>
+        <div class="color-dot" style="background:#059669" onclick="selectColor('#059669', this)"></div>
+        <div class="color-dot" style="background:#7C3AED" onclick="selectColor('#7C3AED', this)"></div>
+        <div style="flex:1"></div>
+        <button class="chip" onclick="changeFontSize(-2)">A-</button>
+        <button class="chip" onclick="changeFontSize(2)">A+</button>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-sec" onclick="closeModal('modal-text')">Cancelar</button>
+        <button class="btn-ok" onclick="confirmAddText()">Inserir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: MARCA D'ÁGUA ==================== -->
+  <div id="modal-watermark" class="modal-bg">
+    <div class="modal-card">
+      <div class="modal-title">Marca D'água no PDF</div>
+      <input id="watermark-input" class="input" type="text" placeholder="Ex: CONFIDENCIAL ou RASCUNHO" />
+      <div class="modal-actions">
+        <button class="btn-sec" onclick="document.getElementById('watermark-input').value='';closeModal('modal-watermark')">Remover</button>
+        <button class="btn-ok" onclick="closeModal('modal-watermark')">Aplicar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ASSINATURA DIGITAL ==================== -->
+  <div id="modal-signature" class="modal-bg">
+    <div class="modal-card">
+      <div class="modal-title">Desenhe sua Assinatura</div>
+      <canvas id="sig-pad"></canvas>
+      <div class="modal-actions">
+        <button class="btn-sec" onclick="clearSignature()">Limpar</button>
+        <button class="btn-sec" onclick="closeModal('modal-signature')">Cancelar</button>
+        <button class="btn-ok" onclick="saveSignature()">Usar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIGURAÇÃO OCR ==================== -->
+  <div id="modal-ocr-settings" class="modal-bg">
+    <div class="modal-card">
+      <div class="modal-title">Motor de Leitura (OCR)</div>
+      <p style="font-size:12.5px;color:var(--text-sec);margin-bottom:12px;">
+        Escolha como deseja ler o texto das suas fotos:
+      </p>
+      <div class="chip-row" id="ocr-provider-chips">
+        <button class="chip active" data-prov="ocrspace" onclick="selectOcrProvider('ocrspace')">OCR.space (Rápido)</button>
+        <button class="chip" data-prov="tesseract" onclick="selectOcrProvider('tesseract')">Offline (Local)</button>
+        <button class="chip" data-prov="gemini" onclick="selectOcrProvider('gemini')">Gemini (IA)</button>
+      </div>
+
+      <div id="cfg-ocrspace-box">
+        <label class="field-label">Chave OCR.space (opcional, grátis em ocr.space)</label>
+        <input id="cfg-ocrspace-key" class="input" type="text" placeholder="Vazio usa chave de teste padrão" />
+      </div>
+      <div id="cfg-gemini-box" style="display:none;">
+        <label class="field-label">Chave Google AI Studio (grátis em aistudio.google.com)</label>
+        <input id="cfg-gemini-key" class="input" type="text" placeholder="Cole sua chave AIza..." />
+      </div>
+      <div id="cfg-tesseract-box" style="display:none;font-size:12px;color:var(--text-sec);">
+        O modo Offline baixa o pacote de idioma português na primeira execução e roda direto no navegador, sem enviar a foto para lugar nenhum.
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-sec" onclick="closeModal('modal-ocr-settings')">Fechar</button>
+        <button class="btn-ok" onclick="saveOcrSettings()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Configura worker do PDF.js
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // ==================== ESTADO GLOBAL ====================
+    let pendingInitialTool = 'text';
+    let recentDocs = [];
+    let currentPdfBytes = null;
+    let currentPdfName = 'Documento.pdf';
+    let pdfJsDoc = null;
+    let currentPage = 1;
+    let totalPages = 1;
+    let editorMode = 'text';
+    let annotations = [];
+    let pendingTap = null;
+    let selectedFont = 'Helvetica';
+    let selectedColor = '#0F172A';
+    let selectedFontSize = 18;
+    let savedSignatureDataUrl = null;
+
+    // Estado OCR
+    let ocrImageDataUrl = null;
+    let ocrProvider = localStorage.getItem('pdfaid_ocr_provider') || 'ocrspace';
+
+    // ==================== NAVEGAÇÃO ====================
+    function goTab(name) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('screen-' + name).classList.add('active');
+      const showTabBar = (name === 'home' || name === 'tools');
+      document.getElementById('main-tabbar').style.display = showTabBar ? 'flex' : 'none';
+      document.getElementById('tab-home').classList.toggle('active', name === 'home');
+      document.getElementById('tab-tools').classList.toggle('active', name === 'tools');
+    }
+
+    function openImg2Word() {
+      goTab('img2word');
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.add('open');
+      if (id === 'modal-signature') resizeSigPad();
+      if (id === 'modal-ocr-settings') loadOcrSettingsUI();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    function triggerInput(inputId, tool = 'text') {
+      pendingInitialTool = tool;
+      const el = document.getElementById(inputId);
+      el.value = '';
+      el.click();
+    }
+
+    // ==================== UTILITÁRIOS DE ARQUIVO ====================
+    function downloadUint8(bytes, filename, mime) {
+      const blob = new Blob([bytes], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+
+    function addRecentDoc(name, bytes) {
+      const kb = Math.round(bytes.byteLength / 1024);
+      const sizeLabel = kb > 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB';
+      recentDocs = [{ id: Date.now(), name, bytes, sizeLabel }, ...recentDocs.filter(d => d.name !== name)].slice(0, 8);
+      const container = document.getElementById('recent-list');
+      container.innerHTML = recentDocs.map(d => `
+        <div class="list-card" onclick="openRecentById(${d.id})">
+          <div class="badge-pdf">PDF</div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${d.name}</div>
+            <div style="font-size:12px;color:var(--text-sec);">${d.sizeLabel} • Nesta sessão</div>
+          </div>
+          <span>›</span>
+        </div>
+      `).join('');
+    }
+
+    function openRecentById(id) {
+      const doc = recentDocs.find(d => d.id === id);
+      if (doc) loadPdfIntoEditor(doc.bytes, doc.name, 'text');
+    }
+
+    // ==================== CARREGAR / EDITAR PDF ====================
+    document.getElementById('input-pdf-edit').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      addRecentDoc(file.name, bytes);
+      loadPdfIntoEditor(bytes, file.name, pendingInitialTool);
+    });
+
+    async function loadPdfIntoEditor(bytes, name, tool = 'text') {
+      currentPdfBytes = bytes;
+      currentPdfName = name;
+      annotations = [];
+      currentPage = 1;
+      document.getElementById('ed-doc-name').textContent = name;
+      document.getElementById('watermark-input').value = '';
+      goTab('editor');
+      setEditorMode(tool);
+
+      try {
+        pdfJsDoc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+        totalPages = pdfJsDoc.numPages;
+        document.getElementById('pdf-pager').style.display = totalPages > 1 ? 'flex' : 'none';
+        await renderPdfPage(1);
+      } catch (err) {
+        alert('Erro ao renderizar PDF: ' + err.message);
+      }
+    }
+
+    async function renderPdfPage(num) {
+      if (!pdfJsDoc) return;
+      currentPage = Math.max(1, Math.min(num, totalPages));
+      document.getElementById('ed-page-label').textContent = `Página ${currentPage} de ${totalPages}`;
+      document.getElementById('pager-text').textContent = `${currentPage} / ${totalPages}`;
+
+      const page = await pdfJsDoc.getPage(currentPage);
+      const stageW = Math.min(window.innerWidth, 480) - 24;
+      const unscaled = page.getViewport({ scale: 1 });
+      const dpr = window.devicePixelRatio || 2;
+      const scale = (stageW / unscaled.width) * dpr;
+      const viewport = page.getViewport({ scale });
+
+      const canvas = document.getElementById('pdf-canvas');
+      const wrapper = document.getElementById('page-wrapper');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      wrapper.style.width = stageW + 'px';
+      wrapper.style.height = (stageW * (unscaled.height / unscaled.width)) + 'px';
+
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      renderAnnotations();
+    }
+
+    function changePage(delta) {
+      renderPdfPage(currentPage + delta);
+    }
+
+    function setEditorMode(mode) {
+      editorMode = mode;
+      document.querySelectorAll('.ed-tool').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mode === mode);
+      });
+      const hints = {
+        view: 'Arraste para rolar a página do documento',
+        text: 'Toque em qualquer ponto do PDF para adicionar texto',
+        highlight: 'Toque sobre uma linha para destacar em amarelo',
+        redact: 'Toque onde deseja aplicar tarja preta de ocultação',
+        draw: 'Desenhe livremente com o dedo sobre a página',
+        signature: savedSignatureDataUrl
+          ? 'Toque no PDF onde deseja carimbar sua assinatura'
+          : 'Desenhe sua assinatura primeiro para aplicar no PDF'
+      };
+      document.getElementById('ed-hint').textContent = hints[mode] || '';
+      document.getElementById('page-wrapper').style.touchAction = (mode === 'draw') ? 'none' : 'pan-y';
+      if (mode === 'signature' && !savedSignatureDataUrl) {
+        openModal('modal-signature');
+      }
+    }
+
+    function renderAnnotations() {
+      const overlay = document.getElementById('pdf-overlay');
+      const drawSvg = document.getElementById('draw-svg');
+      overlay.innerHTML = '';
+      drawSvg.innerHTML = '';
+
+      const pageItems = annotations.filter(a => a.page === currentPage);
+      for (const item of pageItems) {
+        if (item.type === 'text') {
+          const el = document.createElement('div');
+          el.className = 'ann-text';
+          el.style.left = (item.xRatio * 100) + '%';
+          el.style.top = (item.yRatio * 100) + '%';
+          el.style.color = item.color;
+          el.style.fontSize = (item.fontSize * 0.65) + 'px';
+          el.style.fontWeight = item.fontFamily === 'Bold' ? '700' : '400';
+          el.style.fontFamily = item.fontFamily === 'Times' ? 'serif' : (item.fontFamily === 'Courier' ? 'monospace' : 'sans-serif');
+          el.textContent = item.content;
+          overlay.appendChild(el);
+        } else if (item.type === 'highlight' || item.type === 'redact') {
+          const el = document.createElement('div');
+          el.className = item.type === 'highlight' ? 'ann-highlight' : 'ann-redact';
+          el.style.left = (item.xRatio * 100) + '%';
+          el.style.top = (item.yRatio * 100) + '%';
+          el.style.width = (item.wRatio * 100) + '%';
+          el.style.height = (item.hRatio * 100) + '%';
+          overlay.appendChild(el);
+        } else if (item.type === 'signature') {
+          const img = document.createElement('img');
+          img.className = 'ann-sig';
+          img.src = item.imageBase64;
+          img.style.left = (item.xRatio * 100) + '%';
+          img.style.top = (item.yRatio * 100) + '%';
+          img.style.width = (item.wRatio * 100) + '%';
+          overlay.appendChild(img);
+        } else if (item.type === 'draw') {
+          const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+          poly.setAttribute('fill', 'none');
+          poly.setAttribute('stroke', item.color || '#2563EB');
+          poly.setAttribute('stroke-width', '0.6');
+          poly.setAttribute('stroke-linecap', 'round');
+          poly.setAttribute('points', item.points.map(p => (p.xRatio * 100) + ',' + (p.yRatio * 100)).join(' '));
+          drawSvg.appendChild(poly);
+        }
+      }
+    }
+
+    function undoAnnotation() {
+      annotations.pop();
+      renderAnnotations();
+    }
+
+    // Eventos de toque/clique no PDF
+    const overlayEl = document.getElementById('pdf-overlay');
+    let isDrawingPdf = false;
+    let activeStroke = [];
+
+    function getRelPos(e) {
+      const rect = document.getElementById('page-wrapper').getBoundingClientRect();
+      const pt = e.touches ? e.touches[0] : e;
+      return {
+        xRatio: Math.max(0, Math.min(1, (pt.clientX - rect.left) / rect.width)),
+        yRatio: Math.max(0, Math.min(1, (pt.clientY - rect.top) / rect.height)),
+      };
+    }
+
+    overlayEl.addEventListener('click', (e) => {
+      if (editorMode === 'view' || editorMode === 'draw') return;
+      const pos = getRelPos(e);
+      if (editorMode === 'text') {
+        pendingTap = { page: currentPage, ...pos };
+        document.getElementById('modal-text-input').value = '';
+        openModal('modal-text');
+      } else if (editorMode === 'highlight') {
+        annotations.push({ type: 'highlight', page: currentPage, ...pos, wRatio: 0.28, hRatio: 0.032 });
+        renderAnnotations();
+      } else if (editorMode === 'redact') {
+        annotations.push({ type: 'redact', page: currentPage, ...pos, wRatio: 0.28, hRatio: 0.038 });
+        renderAnnotations();
+      } else if (editorMode === 'signature') {
+        if (!savedSignatureDataUrl) return openModal('modal-signature');
+        annotations.push({
+          type: 'signature', page: currentPage, ...pos, wRatio: 0.3, imageBase64: savedSignatureDataUrl
+        });
+        renderAnnotations();
+      }
+    });
+
+    function startPdfDraw(e) {
+      if (editorMode !== 'draw') return;
+      e.preventDefault();
+      isDrawingPdf = true;
+      activeStroke = [getRelPos(e)];
+    }
+    function movePdfDraw(e) {
+      if (!isDrawingPdf || editorMode !== 'draw') return;
+      e.preventDefault();
+      activeStroke.push(getRelPos(e));
+    }
+    function endPdfDraw() {
+      if (!isDrawingPdf || editorMode !== 'draw') return;
+      isDrawingPdf = false;
+      if (activeStroke.length > 1) {
+        annotations.push({ type: 'draw', page: currentPage, points: activeStroke, color: selectedColor });
+        renderAnnotations();
+      }
+      activeStroke = [];
+    }
+
+    overlayEl.addEventListener('touchstart', startPdfDraw, { passive: false });
+    overlayEl.addEventListener('touchmove', movePdfDraw, { passive: false });
+    overlayEl.addEventListener('touchend', endPdfDraw);
+    overlayEl.addEventListener('mousedown', startPdfDraw);
+    overlayEl.addEventListener('mousemove', movePdfDraw);
+    overlayEl.addEventListener('mouseup', endPdfDraw);
+
+    // Modal de Texto
+    function selectFont(font, btn) {
+      selectedFont = font;
+      document.querySelectorAll('#font-chips .chip').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+    }
+    function selectColor(color, dot) {
+      selectedColor = color;
+      document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+      dot.classList.add('active');
+    }
+    function changeFontSize(delta) {
+      selectedFontSize = Math.max(10, Math.min(36, selectedFontSize + delta));
+      document.getElementById('size-label').textContent = selectedFontSize;
+    }
+    function confirmAddText() {
+      const val = document.getElementById('modal-text-input').value.trim();
+      if (!val || !pendingTap) return closeModal('modal-text');
+      annotations.push({
+        type: 'text',
+        page: pendingTap.page,
+        xRatio: pendingTap.xRatio,
+        yRatio: pendingTap.yRatio,
+        content: val,
+        color: selectedColor,
+        fontFamily: selectedFont,
+        fontSize: selectedFontSize
+      });
+      closeModal('modal-text');
+      renderAnnotations();
+    }
+
+    // Assinatura Canvas
+    const sigCanvas = document.getElementById('sig-pad');
+    const sigCtx = sigCanvas.getContext('2d');
+    let sigDrawing = false;
+
+    function resizeSigPad() {
+      const ratio = window.devicePixelRatio || 1;
+      const rect = sigCanvas.getBoundingClientRect();
+      sigCanvas.width = rect.width * ratio;
+      sigCanvas.height = rect.height * ratio;
+      sigCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      sigCtx.lineWidth = 3;
+      sigCtx.lineCap = 'round';
+      sigCtx.strokeStyle = '#0F172A';
+    }
+    function sigPos(e) {
+      const rect = sigCanvas.getBoundingClientRect();
+      const pt = e.touches ? e.touches[0] : e;
+      return { x: pt.clientX - rect.left, y: pt.clientY - rect.top };
+    }
+    function sigStart(e) { e.preventDefault(); sigDrawing = true; const p = sigPos(e); sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y); }
+    function sigMove(e) { if (!sigDrawing) return; e.preventDefault(); const p = sigPos(e); sigCtx.lineTo(p.x, p.y); sigCtx.stroke(); }
+    function sigEnd() { sigDrawing = false; }
+
+    sigCanvas.addEventListener('touchstart', sigStart, { passive: false });
+    sigCanvas.addEventListener('touchmove', sigMove, { passive: false });
+    sigCanvas.addEventListener('touchend', sigEnd);
+    sigCanvas.addEventListener('mousedown', sigStart);
+    sigCanvas.addEventListener('mousemove', sigMove);
+    sigCanvas.addEventListener('mouseup', sigEnd);
+
+    function clearSignature() { sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height); }
+    function saveSignature() {
+      savedSignatureDataUrl = sigCanvas.toDataURL('image/png');
+      closeModal('modal-signature');
+      setEditorMode('signature');
+    }
+
+    // Exportar PDF editado com pdf-lib
+    function hexToPdfRgb(hex) {
+      const { rgb } = PDFLib;
+      const clean = (hex || '#000000').replace('#', '');
+      return rgb(
+        parseInt(clean.slice(0, 2), 16) / 255,
+        parseInt(clean.slice(2, 4), 16) / 255,
+        parseInt(clean.slice(4, 6), 16) / 255
+      );
+    }
+
+    async function exportEditedPdf() {
+      if (!currentPdfBytes) return;
+      try {
+        const { PDFDocument, StandardFonts, rgb, degrees } = PDFLib;
+        const pdfDoc = await PDFDocument.load(currentPdfBytes, { ignoreEncryption: true });
+        const fonts = {
+          Helvetica: await pdfDoc.embedFont(StandardFonts.Helvetica),
+          Bold: await pdfDoc.embedFont(StandardFonts.HelveticaBold),
+          Times: await pdfDoc.embedFont(StandardFonts.TimesRoman),
+          Courier: await pdfDoc.embedFont(StandardFonts.Courier),
+        };
+        const pages = pdfDoc.getPages();
+
+        for (const item of annotations) {
+          const page = pages[item.page - 1];
+          if (!page) continue;
+          const { width, height } = page.getSize();
+          const x = item.xRatio * width;
+          const yTop = item.yRatio * height;
+
+          if (item.type === 'text') {
+            page.drawText(item.content, {
+              x,
+              y: height - yTop - item.fontSize,
+              size: item.fontSize,
+              font: fonts[item.fontFamily] || fonts.Helvetica,
+              color: hexToPdfRgb(item.color),
+            });
+          } else if (item.type === 'highlight') {
+            const bw = item.wRatio * width, bh = item.hRatio * height;
+            page.drawRectangle({ x, y: height - yTop - bh, width: bw, height: bh, color: rgb(1, 0.92, 0.23), opacity: 0.45 });
+          } else if (item.type === 'redact') {
+            const bw = item.wRatio * width, bh = item.hRatio * height;
+            page.drawRectangle({ x, y: height - yTop - bh, width: bw, height: bh, color: rgb(0, 0, 0), opacity: 1 });
+          } else if (item.type === 'signature') {
+            const imgBytes = await fetch(item.imageBase64).then(r => r.arrayBuffer());
+            const png = await pdfDoc.embedPng(imgBytes);
+            const sw = item.wRatio * width;
+            const sh = sw * (png.height / png.width);
+            page.drawImage(png, { x, y: height - yTop - sh, width: sw, height: sh });
+          } else if (item.type === 'draw' && item.points.length > 1) {
+            const c = hexToPdfRgb(item.color);
+            for (let i = 0; i < item.points.length - 1; i++) {
+              page.drawLine({
+                start: { x: item.points[i].xRatio * width, y: height - item.points[i].yRatio * height },
+                end: { x: item.points[i + 1].xRatio * width, y: height - item.points[i + 1].yRatio * height },
+                thickness: 2.5,
+                color: c,
+              });
+            }
+          }
+        }
+
+        const wm = document.getElementById('watermark-input').value.trim();
+        if (wm) {
+          for (const page of pages) {
+            const { width, height } = page.getSize();
+            page.drawText(wm, {
+              x: width * 0.18, y: height * 0.45, size: 42, font: fonts.Bold,
+              color: rgb(0.5, 0.5, 0.5), opacity: 0.25, rotate: degrees(35),
+            });
+          }
+        }
+
+        const outBytes = await pdfDoc.save();
+        downloadUint8(outBytes, 'Editado_' + currentPdfName, 'application/pdf');
+      } catch (err) {
+        alert('Erro ao salvar PDF: ' + err.message);
+      }
+    }
+
+    // ==================== JUNTAR PDFs & FOTO PARA PDF ====================
+    document.getElementById('input-pdf-merge').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files);
+      if (files.length < 2) return alert('Selecione pelo menos 2 PDFs para juntar.');
+      try {
+        const { PDFDocument } = PDFLib;
+        const merged = await PDFDocument.create();
+        for (const f of files) {
+          const doc = await PDFDocument.load(await f.arrayBuffer(), { ignoreEncryption: true });
+          const copied = await merged.copyPages(doc, doc.getPageIndices());
+          copied.forEach(p => merged.addPage(p));
+        }
+        const bytes = await merged.save();
+        addRecentDoc('PDF_Combinado.pdf', bytes);
+        loadPdfIntoEditor(bytes, 'PDF_Combinado.pdf', 'view');
+      } catch (err) {
+        alert('Erro ao juntar PDFs: ' + err.message);
+      }
+    });
+
+    document.getElementById('input-img2pdf').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files);
+      if (!files.length) return;
+      try {
+        const { PDFDocument } = PDFLib;
+        const pdfDoc = await PDFDocument.create();
+        for (const f of files) {
+          const arr = await f.arrayBuffer();
+          const img = f.type.includes('png') ? await pdfDoc.embedPng(arr) : await pdfDoc.embedJpg(arr);
+          const page = pdfDoc.addPage([img.width, img.height]);
+          page.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height });
+        }
+        const bytes = await pdfDoc.save();
+        addRecentDoc('Fotos_Convertidas.pdf', bytes);
+        loadPdfIntoEditor(bytes, 'Fotos_Convertidas.pdf', 'view');
+      } catch (err) {
+        alert('Erro ao converter imagem (use JPG ou PNG): ' + err.message);
+      }
+    });
+
+    // ==================== IMAGEM PARA WORD (.DOCX) + OCR ====================
+    function handleOcrFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        // Redimensiona/comprime suavemente para ficar rápido e leve no celular
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1600;
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+            else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+          }
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          ocrImageDataUrl = c.toDataURL('image/jpeg', 0.8);
+          document.getElementById('ocr-preview-img').src = ocrImageDataUrl;
+          document.getElementById('ocr-preview-card').style.display = 'block';
+          document.getElementById('ocr-status').textContent = '';
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById('input-ocr-camera').addEventListener('change', handleOcrFile);
+    document.getElementById('input-ocr-gallery').addEventListener('change', handleOcrFile);
+
+    function selectOcrProvider(prov) {
+      ocrProvider = prov;
+      document.querySelectorAll('#ocr-provider-chips .chip').forEach(c => {
+        c.classList.toggle('active', c.dataset.prov === prov);
+      });
+      document.getElementById('cfg-ocrspace-box').style.display = prov === 'ocrspace' ? 'block' : 'none';
+      document.getElementById('cfg-gemini-box').style.display = prov === 'gemini' ? 'block' : 'none';
+      document.getElementById('cfg-tesseract-box').style.display = prov === 'tesseract' ? 'block' : 'none';
+    }
+
+    function loadOcrSettingsUI() {
+      selectOcrProvider(ocrProvider);
+      document.getElementById('cfg-ocrspace-key').value = localStorage.getItem('pdfaid_ocrspace_key') || '';
+      document.getElementById('cfg-gemini-key').value = localStorage.getItem('pdfaid_gemini_key') || '';
+    }
+
+    function saveOcrSettings() {
+      localStorage.setItem('pdfaid_ocr_provider', ocrProvider);
+      localStorage.setItem('pdfaid_ocrspace_key', document.getElementById('cfg-ocrspace-key').value.trim());
+      localStorage.setItem('pdfaid_gemini_key', document.getElementById('cfg-gemini-key').value.trim());
+      closeModal('modal-ocr-settings');
+    }
+
+    async function runOcr() {
+      if (!ocrImageDataUrl) return;
+      const btn = document.getElementById('btn-transcribe');
+      const status = document.getElementById('ocr-status');
+      btn.disabled = true;
+      status.textContent = 'Lendo texto da imagem...';
+
+      try {
+        let extracted = '';
+
+        if (ocrProvider === 'gemini') {
+          const gKey = localStorage.getItem('pdfaid_gemini_key');
+          if (!gKey) throw new Error('Cole sua chave do Google AI Studio na engrenagem (⚙️).');
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${gKey}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { text: 'Transcreva fielmente todo o texto visível nesta imagem em português, mantendo os parágrafos. Retorne apenas o texto.' },
+                  { inline_data: { mime_type: 'image/jpeg', data: ocrImageDataUrl.split(',')[1] } }
+                ]
+              }]
+            })
+          });
+          const json = await res.json();
+          if (!res.ok) throw new Error(json?.error?.message || 'Erro na API Gemini.');
+          extracted = (json?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+
+        } else if (ocrProvider === 'tesseract') {
+          if (!window.Tesseract) throw new Error('Tesseract não carregou.');
+          const worker = await Tesseract.createWorker('por', 1, {
+            logger: m => {
+              if (m.status === 'recognizing text') {
+                status.textContent = `Reconhecendo localmente: ${Math.round(m.progress * 100)}%`;
+              } else {
+                status.textContent = 'Preparando idioma português offline...';
+              }
+            }
+          });
+          const { data: { text } } = await worker.recognize(ocrImageDataUrl);
+          await worker.terminate();
+          extracted = text.trim();
+
+        } else {
+          // OCR.space (padrão rápido)
+          const formData = new FormData();
+          formData.append('base64Image', ocrImageDataUrl);
+          formData.append('language', 'por');
+          formData.append('isOverlayRequired', 'false');
+          formData.append('scale', 'true');
+          formData.append('OCREngine', '2');
+
+          const apiKey = localStorage.getItem('pdfaid_ocrspace_key') || 'helloworld';
+          const res = await fetch('https://api.ocr.space/parse/image', {
+            method: 'POST',
+            headers: { apikey: apiKey },
+            body: formData
+          });
+          const data = await res.json();
+          if (data.IsErroredOnProcessing) {
+            throw new Error(Array.isArray(data.ErrorMessage) ? data.ErrorMessage.join(' ') : data.ErrorMessage);
+          }
+          extracted = (data.ParsedResults || []).map(r => r.ParsedText || '').join('\n').trim();
+        }
+
+        if (!extracted) throw new Error('Nenhum texto encontrado na imagem.');
+        const area = document.getElementById('word-text');
+        area.value = area.value ? area.value + '\n\n' + extracted : extracted;
+        updateCounter();
+        status.textContent = '✓ Texto transcrito! Confira abaixo e edite se precisar.';
+      } catch (err) {
+        status.textContent = '⚠️ ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function updateCounter() {
+      const len = document.getElementById('word-text').value.length;
+      document.getElementById('word-counter').textContent = `${len} caracteres`;
+    }
+
+    // ==================== GERADOR DE ARQUIVO WORD (.DOCX) PURO ====================
+    const CRC_TABLE = (() => {
+      const t = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+        t[n] = c;
+      }
+      return t;
+    })();
+
+    function crc32(bytes) {
+      let c = 0xffffffff;
+      for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+      return (c ^ 0xffffffff) >>> 0;
+    }
+
+    function buildZipBytes(files) {
+      const enc = new TextEncoder();
+      const u16 = v => [v & 0xff, (v >>> 8) & 0xff];
+      const u32 = v => [v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff];
+      const locals = [], centrals = [];
+      let offset = 0;
+
+      for (const f of files) {
+        const nameB = enc.encode(f.name);
+        const dataB = enc.encode(f.content);
+        const crc = crc32(dataB);
+
+        const lh = new Uint8Array([
+          0x50,0x4b,0x03,0x04, ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0),
+          ...u32(crc), ...u32(dataB.length), ...u32(dataB.length), ...u16(nameB.length), ...u16(0), ...nameB
+        ]);
+        const ch = new Uint8Array([
+          0x50,0x4b,0x01,0x02, ...u16(20), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0),
+          ...u32(crc), ...u32(dataB.length), ...u32(dataB.length), ...u16(nameB.length),
+          ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset), ...nameB
+        ]);
+        locals.push(lh, dataB);
+        centrals.push(ch);
+        offset += lh.length + dataB.length;
+      }
+      const cdSize = centrals.reduce((s, p) => s + p.length, 0);
+      const eocd = new Uint8Array([
+        0x50,0x4b,0x05,0x06, ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length),
+        ...u32(cdSize), ...u32(offset), ...u16(0)
+      ]);
+
+      const out = new Uint8Array(offset + cdSize + eocd.length);
+      let pos = 0;
+      for (const p of locals) { out.set(p, pos); pos += p.length; }
+      for (const p of centrals) { out.set(p, pos); pos += p.length; }
+      out.set(eocd, pos);
+      return out;
+    }
+
+    function escapeXml(str) {
+      return str
+        .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+    }
+
+    function downloadWordDocx() {
+      const title = document.getElementById('word-title').value.trim();
+      const text = document.getElementById('word-text').value;
+      if (!text.trim()) return alert('Transcreva uma imagem ou digite algum texto primeiro.');
+
+      const paragraphs = [];
+      if (title) {
+        paragraphs.push(`
+          <w:p><w:pPr><w:spacing w:after="200"/></w:pPr>
+            <w:r><w:rPr><w:b/><w:sz w:val="32"/><w:color w:val="0F172A"/></w:rPr>
+              <w:t xml:space="preserve">${escapeXml(title)}</w:t>
+            </w:r>
+          </w:p>`);
+      }
+      for (const line of text.split(/\r?\n/)) {
+        paragraphs.push(`
+          <w:p><w:pPr><w:spacing w:after="120" w:line="276" w:lineRule="auto"/></w:pPr>
+            <w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="22"/></w:rPr>
+              <w:t xml:space="preserve">${escapeXml(line)}</w:t>
+            </w:r>
+          </w:p>`);
+      }
+
+      const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>${paragraphs.join('\n')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body>
+</w:document>`;
+
+      const zipBytes = buildZipBytes([
+        {
+          name: '[Content_Types].xml',
+          content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`
+        },
+        {
+          name: '_rels/.rels',
+          content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`
+        },
+        {
+          name: 'word/_rels/document.xml.rels',
+          content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>`
+        },
+        { name: 'word/document.xml', content: documentXml }
+      ]);
+
+      const safeName = (title || 'Documento').replace(/[^a-zA-Z0-9À-ÿ _-]/g, '').trim().replace(/\s+/g, '_') || 'Documento';
+      downloadUint8(zipBytes, safeName + '.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    }
+  </script>
+</body>
+</html>
